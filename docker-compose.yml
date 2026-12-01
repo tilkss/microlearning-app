@@ -1,0 +1,64 @@
+# Default:            docker compose up -d --build        (app only, port 3000)
+# With HTTPS (Caddy): docker compose --profile caddy up -d --build
+#
+# On a VM that already runs a reverse proxy, skip the caddy profile and set
+# APP_PORT_BIND=127.0.0.1:3000 in .env so the app is only reachable via that proxy.
+
+# Keep container logs from filling the VM's disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  app:
+    build: .
+    image: microlearn:latest
+    restart: unless-stopped
+    logging: *logging
+    env_file: .env
+    environment:
+      DATABASE_PATH: /app/data/app.db
+    ports:
+      - "${APP_PORT_BIND:-3000}:3000"
+    volumes:
+      - ./data:/app/data
+
+  # Nightly content pipeline (node-cron). Same image and SQLite file as the app.
+  worker:
+    image: microlearn:latest
+    restart: unless-stopped
+    command: ["node", "dist/worker.cjs"]
+    logging: *logging
+    env_file: .env
+    environment:
+      DATABASE_PATH: /app/data/app.db
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      - app
+    healthcheck:
+      disable: true
+
+  caddy:
+    image: caddy:2
+    profiles: ["caddy"]
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN:-learn-example.duckdns.org}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

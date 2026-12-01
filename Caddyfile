@@ -1,0 +1,7 @@
+# Set DOMAIN in .env (e.g. DOMAIN=learn-yourname.duckdns.org).
+# Caddy obtains and renews the Let's Encrypt certificate automatically;
+# ports 80 and 443 must be open in the Oracle VCN security list and the VM firewall.
+{$DOMAIN:learn-example.duckdns.org} {
+	encode zstd gzip
+	reverse_proxy app:3000
+}
